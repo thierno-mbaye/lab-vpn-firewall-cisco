@@ -65,7 +65,7 @@ interface Serial0/1/0
  no shutdown
 ```
 
-![Config Router Siege](02_config_router_siege_png.png)
+![Config Router Siege](02_config_router_siege.png)
 
 **Router-Agence :**
 
@@ -127,7 +127,7 @@ Les tables de routage confirment que chaque routeur connaît tous les réseaux :
 
 À ce stade, les deux sites peuvent se joindre. Le trafic transite mais n'est pas encore chiffré.
 
-![Premier ping inter-site](09_premier_ping_inter_site_routage_png.png)
+![Premier ping inter-site](09_premier_ping_inter_site_routage.png)
 
 ---
 
@@ -171,8 +171,8 @@ interface Serial0/1/0
  crypto map MYMAP
 ```
 
-![Config IPsec Router Siege](10_config_ipsec_router_siege_png.png)
-![Config IPsec Router Siege suite](10bis_config_ipsec_router_siege_png.png)
+![Config IPsec Router Siege](10_config_ipsec_router_siege.png)
+![Config IPsec Router Siege suite](10bis_config_ipsec_router_siege.png)
 
 **Configuration Router-Agence** (symétrique — IPs inversées) :
 
@@ -183,7 +183,7 @@ interface Serial0/1/0
 La commande `show crypto isakmp sa` confirme que la Phase 1 est établie (QM_IDLE = tunnel actif).
 La commande `show crypto ipsec sa` montre que des paquets sont bien chiffrés (`#pkts encrypt: 3`) et déchiffrés (`#pkts decrypt: 3`) — la preuve que le trafic passe dans le tunnel.
 
-![ISAKMP SA Actif](11_isakmp_ipsec_sa_actif_png.png)
+![ISAKMP SA Actif](11_isakmp_ipsec_sa_actif.png)
 ![IPsec SA Actif](11bis_isakmp_ipsec_sa_actif.png)
 
 ---
