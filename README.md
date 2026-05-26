@@ -18,7 +18,7 @@ Ce lab répond à cette problématique en construisant :
 
 ## 🗺️ Architecture
 
-![Topologie complète](screenshots/01_topologie_complete.png)
+![Topologie complète](01_topologie_complete.png)
 
 La topologie est composée de deux sites reliés par un lien WAN simulant internet :
 
@@ -65,7 +65,7 @@ interface Serial0/1/0
  no shutdown
 ```
 
-![Config Router Siege](screenshots/02_config_router_siege_png.png)
+![Config Router Siege](02_config_router_siege_png.png)
 
 **Router-Agence :**
 
@@ -79,7 +79,7 @@ interface Serial0/1/0
  no shutdown
 ```
 
-![Config Router Agence](screenshots/03_config_router_agence.png)
+![Config Router Agence](03_config_router_agence.png)
 
 ---
 
@@ -95,11 +95,11 @@ Chaque PC et le serveur reçoivent une adresse IP statique dans leur réseau res
 | PC3 (Agence) | 192.168.20.11 | 255.255.255.0 | 192.168.20.1 |
 | Server0 (DMZ) | 172.16.0.10 | 255.255.255.0 | 172.16.0.1 |
 
-![IP PC0 Siège](screenshots/04_ip_pc0_siege.png)
-![IP PC1 Siège](screenshots/05_ip_pc1_siege.png)
-![IP PC2 Agence](screenshots/06_ip_pc2_agence.png)
-![IP PC3 Agence](screenshots/07_ip_pc3_agence.png)
-![IP Server DMZ](screenshots/08_ip_server_dmz.png)
+![IP PC0 Siège](04_ip_pc0_siege.png)
+![IP PC1 Siège](05_ip_pc1_siege.png)
+![IP PC2 Agence](06_ip_pc2_agence.png)
+![IP PC3 Agence](07_ip_pc3_agence.png)
+![IP Server DMZ](08_ip_server_dmz.png)
 
 ---
 
@@ -120,14 +120,14 @@ ip route 172.16.0.0 255.255.255.0 10.0.0.1
 
 Les tables de routage confirment que chaque routeur connaît tous les réseaux :
 
-![Show IP Route Siège](screenshots/13_show_ip_route_siege.png)
-![Show IP Route Agence](screenshots/14_show_ip_route_agence.png)
+![Show IP Route Siège](13_show_ip_route_siege.png)
+![Show IP Route Agence](14_show_ip_route_agence.png)
 
 **Validation — premier ping inter-sites réussi :**
 
 À ce stade, les deux sites peuvent se joindre. Le trafic transite mais n'est pas encore chiffré.
 
-![Premier ping inter-site](screenshots/09_premier_ping_inter_site_routage_png.png)
+![Premier ping inter-site](09_premier_ping_inter_site_routage_png.png)
 
 ---
 
@@ -171,20 +171,20 @@ interface Serial0/1/0
  crypto map MYMAP
 ```
 
-![Config IPsec Router Siege](screenshots/10_config_ipsec_router_siege_png.png)
-![Config IPsec Router Siege suite](screenshots/10bis_config_ipsec_router_siege_png.png)
+![Config IPsec Router Siege](10_config_ipsec_router_siege_png.png)
+![Config IPsec Router Siege suite](10bis_config_ipsec_router_siege_png.png)
 
 **Configuration Router-Agence** (symétrique — IPs inversées) :
 
-![Config IPsec Router Agence](screenshots/12_config_ipsec_router_agence_png.png)
+![Config IPsec Router Agence](12_config_ipsec_router_agence_png.png)
 
 **Vérification du tunnel — statut ACTIVE ✅ :**
 
 La commande `show crypto isakmp sa` confirme que la Phase 1 est établie (QM_IDLE = tunnel actif).
 La commande `show crypto ipsec sa` montre que des paquets sont bien chiffrés (`#pkts encrypt: 3`) et déchiffrés (`#pkts decrypt: 3`) — la preuve que le trafic passe dans le tunnel.
 
-![ISAKMP SA Actif](screenshots/11_isakmp_ipsec_sa_actif_png.png)
-![IPsec SA Actif](screenshots/11bis_isakmp_ipsec_sa_actif.png)
+![ISAKMP SA Actif](11_isakmp_ipsec_sa_actif_png.png)
+![IPsec SA Actif](11bis_isakmp_ipsec_sa_actif.png)
 
 ---
 
@@ -222,8 +222,8 @@ interface Serial0/1/0
  ip access-group WAN-FILTER in   ← appliquée en entrée depuis le WAN
 ```
 
-![Config ACL](screenshots/15_config_acl.png)
-![ACL WAN Filter — toutes les règles avec compteurs](screenshots/19_acl_wan_filter.png)
+![Config ACL](15_config_acl.png)
+![ACL WAN Filter — toutes les règles avec compteurs](19_acl_wan_filter.png)
 
 Les compteurs de matches confirment que les règles sont bien actives et appliquées au trafic réel.
 
@@ -235,19 +235,19 @@ Les compteurs de matches confirment que les règles sont bien actives et appliqu
 
 Le PC du Siège accède bien au serveur Web isolé en DMZ.
 
-![Ping PC0 vers DMZ](screenshots/16_ping_pc0_vers_dmz.png)
+![Ping PC0 vers DMZ](16_ping_pc0_vers_dmz.png)
 
 **Test 2 — PC2 (Agence) → Serveur Web DMZ : 0% de perte ✅**
 
 Le PC de l'Agence accède aussi au serveur Web, en passant par le tunnel VPN.
 
-![Ping PC2 vers DMZ](screenshots/17_ping_pc2_vers_dmz.png)
+![Ping PC2 vers DMZ](17_ping_pc2_vers_dmz.png)
 
 **Test 3 — PC0 → PC2 via tunnel VPN après mise en place des ACL WAN : 0% de perte ✅**
 
 Le tunnel VPN fonctionne toujours correctement après l'ajout de l'ACL WAN-FILTER. Les règles ESP et ISAKMP permettent au VPN de passer.
 
-![Ping VPN après ACL WAN](screenshots/18_ping_vpn_apres_acl_wan.png)
+![Ping VPN après ACL WAN](18_ping_vpn_apres_acl_wan.png)
 
 ---
 
