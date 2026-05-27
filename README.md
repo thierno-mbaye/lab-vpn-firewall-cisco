@@ -24,11 +24,9 @@ La topologie est composée de deux sites reliés par un lien WAN simulant intern
 
 - **Site Siège (vert)** : 2 PCs utilisateurs, 1 switch, 1 routeur/firewall, 1 serveur Web en DMZ
 - **Site Agence (jaune)** : 2 PCs utilisateurs, 1 switch, 1 routeur/firewall
-- **WAN (rouge)** : liaison Serial entre les deux routeurs simulant internet — tout le trafic qui y passe est chiffré via le tunnel VPN
+- **WAN (rouge)** : liaison Serial entre les deux routeurs — tout le trafic qui y passe est chiffré via le tunnel VPN
 
 ### Plan d'adressage IP
-
-Chaque réseau a sa propre plage d'adresses, comme des quartiers distincts dans une ville :
 
 | Réseau | Plage | Rôle |
 |--------|-------|------|
@@ -52,30 +50,30 @@ La première étape consiste à donner une adresse IP à chaque interface des ro
 
 ```
 interface GigabitEthernet0/0/0
- ip address 192.168.10.1 255.255.255.0   ← passerelle du LAN Siège
+ ip address 192.168.10.1 255.255.255.0
  no shutdown
 
 interface GigabitEthernet0/0/1
- ip address 172.16.0.1 255.255.255.0     ← passerelle de la DMZ
+ ip address 172.16.0.1 255.255.255.0
  no shutdown
 
 interface Serial0/1/0
- ip address 10.0.0.1 255.255.255.252     ← côté WAN
+ ip address 10.0.0.1 255.255.255.252
  clock rate 64000
  no shutdown
 ```
 
-![Config Router Siege](02_config_router_siege.png)
+![Config Router Siege](02_config_router_siege.png.png)
 
 **Router-Agence :**
 
 ```
 interface GigabitEthernet0/0/0
- ip address 192.168.20.1 255.255.255.0   ← passerelle du LAN Agence
+ ip address 192.168.20.1 255.255.255.0
  no shutdown
 
 interface Serial0/1/0
- ip address 10.0.0.2 255.255.255.252     ← côté WAN
+ ip address 10.0.0.2 255.255.255.252
  no shutdown
 ```
 
@@ -85,7 +83,7 @@ interface Serial0/1/0
 
 ### Étape 2 — Configuration IP des postes clients
 
-Chaque PC et le serveur reçoivent une adresse IP statique dans leur réseau respectif, avec comme passerelle l'interface du routeur local.
+Chaque PC et le serveur reçoivent une adresse IP statique avec comme passerelle l'interface du routeur local.
 
 | Appareil | IP | Masque | Passerelle |
 |----------|-----|--------|------------|
@@ -105,63 +103,52 @@ Chaque PC et le serveur reçoivent une adresse IP statique dans leur réseau res
 
 ### Étape 3 — Routage statique
 
-Par défaut, un routeur ne connaît que les réseaux directement connectés à ses interfaces. Il faut lui indiquer explicitement comment atteindre les réseaux distants via des **routes statiques**.
+Par défaut, un routeur ne connaît que les réseaux directement connectés. Il faut lui indiquer comment atteindre les réseaux distants.
 
-**Router-Siege** : pour atteindre le LAN Agence, passe par 10.0.0.2 (Router-Agence)
+**Router-Siege :**
 ```
 ip route 192.168.20.0 255.255.255.0 10.0.0.2
 ```
 
-**Router-Agence** : pour atteindre le LAN Siège et la DMZ, passe par 10.0.0.1 (Router-Siege)
+**Router-Agence :**
 ```
 ip route 192.168.10.0 255.255.255.0 10.0.0.1
 ip route 172.16.0.0 255.255.255.0 10.0.0.1
 ```
 
-Les tables de routage confirment que chaque routeur connaît tous les réseaux :
-
 ![Show IP Route Siège](13_show_ip_route_siege.png)
 ![Show IP Route Agence](14_show_ip_route_agence.png)
 
-**Validation — premier ping inter-sites réussi :**
+**Premier ping inter-sites validé :**
 
-À ce stade, les deux sites peuvent se joindre. Le trafic transite mais n'est pas encore chiffré.
-
-![Premier ping inter-site](09_premier_ping_inter_site_routage.png)
+![Premier ping inter-site](09_premier_ping_inter_site_routage.png.png)
 
 ---
 
 ### Étape 4 — Tunnel VPN IPsec site-à-site
 
-Le routage fonctionne mais le trafic circule **en clair** sur le WAN. N'importe qui entre les deux routeurs pourrait intercepter les données. On met en place un tunnel VPN IPsec pour chiffrer tout le trafic inter-sites.
+Le routage fonctionne mais le trafic circule en clair sur le WAN. IPsec chiffre tout le trafic inter-sites en **AES-256**.
 
-IPsec fonctionne en **2 phases** :
-
-**Phase 1 (ISAKMP)** — Les deux routeurs s'authentifient mutuellement grâce à une clé partagée secrète (`VPNthierno123`) et négocient les paramètres de chiffrement. C'est comme une poignée de main sécurisée.
-
-**Phase 2 (IPsec)** — Une fois authentifiés, ils créent le tunnel chiffré en AES-256. Tout le trafic entre les deux LANs est encapsulé et chiffré dans ce tunnel.
+IPsec fonctionne en 2 phases :
+- **Phase 1 (ISAKMP)** : les deux routeurs s'authentifient via une clé partagée et négocient les paramètres de chiffrement
+- **Phase 2 (IPsec)** : le tunnel chiffré est créé — tout le trafic entre les deux LANs est encapsulé et chiffré
 
 **Configuration Router-Siege :**
 
 ```
-! Phase 1 - Authentification
 crypto isakmp policy 10
- encryption aes 256      ← chiffrement AES 256 bits
- hash sha                ← intégrité SHA
- authentication pre-share ← authentification par clé partagée
+ encryption aes 256
+ hash sha
+ authentication pre-share
  group 2
  lifetime 86400
 
-crypto isakmp key VPNthierno123 address 10.0.0.2  ← clé secrète + IP de l'autre routeur
-
-! Phase 2 - Chiffrement du tunnel
+crypto isakmp key VPNthierno123 address 10.0.0.2
 crypto ipsec transform-set MYSET esp-aes 256 esp-sha-hmac
 
-! Définir quel trafic entre dans le tunnel (Siège ↔ Agence)
 ip access-list extended VPN-TRAFFIC
  permit ip 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255
 
-! Regrouper et appliquer sur l'interface WAN
 crypto map MYMAP 10 ipsec-isakmp
  set peer 10.0.0.2
  set transform-set MYSET
@@ -171,81 +158,70 @@ interface Serial0/1/0
  crypto map MYMAP
 ```
 
-![Config IPsec Router Siege](10_config_ipsec_router_siege.png)
-![Config IPsec Router Siege suite](10bis_config_ipsec_router_siege.png)
+![Config IPsec Router Siege](10_config_ipsec_router_siege.png.png)
+![Config IPsec Router Siege suite](10bis_config_ipsec_router_siege.png.png)
 
-**Configuration Router-Agence** (symétrique — IPs inversées) :
+**Configuration Router-Agence :**
 
-![Config IPsec Router Agence](12_config_ipsec_router_agence_png.png)
+![Config IPsec Router Agence](12_config_ipsec_router_agence.png.png)
 
-**Vérification du tunnel — statut ACTIVE ✅ :**
+**Tunnel ACTIVE — paquets chiffrés et déchiffrés ✅ :**
 
-La commande `show crypto isakmp sa` confirme que la Phase 1 est établie (QM_IDLE = tunnel actif).
-La commande `show crypto ipsec sa` montre que des paquets sont bien chiffrés (`#pkts encrypt: 3`) et déchiffrés (`#pkts decrypt: 3`) — la preuve que le trafic passe dans le tunnel.
-
-![ISAKMP SA Actif](11_isakmp_ipsec_sa_actif.png)
+![ISAKMP SA Actif](11_isakmp_ipsec_sa_actif.png.png)
 ![IPsec SA Actif](11bis_isakmp_ipsec_sa_actif.png)
 
 ---
 
 ### Étape 5 — ACL de sécurité
 
-Les ACL (Access Control Lists) sont des listes de règles que le routeur applique pour **autoriser ou bloquer** le trafic. Le routeur lit les règles dans l'ordre et s'arrête à la première qui correspond.
+Les ACL sont des listes de règles que le routeur applique pour autoriser ou bloquer le trafic.
 
-#### ACL 1 — LAN-TO-DMZ : protection du serveur Web
+#### ACL DMZ — LAN-TO-DMZ
 
-Objectif : seuls les utilisateurs du Siège et de l'Agence peuvent accéder au serveur Web. Le serveur ne peut pas initier de connexion vers les LANs internes.
+Seuls le Siège et l'Agence peuvent accéder au serveur Web. Tout le reste est bloqué.
 
 ```
 ip access-list extended LAN-TO-DMZ
- permit ip 192.168.10.0 0.0.0.255 172.16.0.0 0.0.0.255  ← Siège → DMZ : autorisé
- permit ip 192.168.20.0 0.0.0.255 172.16.0.0 0.0.0.255  ← Agence → DMZ : autorisé
- deny ip any any                                          ← tout le reste : bloqué
+ permit ip 192.168.10.0 0.0.0.255 172.16.0.0 0.0.0.255
+ permit ip 192.168.20.0 0.0.0.255 172.16.0.0 0.0.0.255
+ deny ip any any
 
 interface GigabitEthernet0/0/1
- ip access-group LAN-TO-DMZ out   ← appliquée en sortie vers le serveur
+ ip access-group LAN-TO-DMZ out
 ```
 
-#### ACL 2 — WAN-FILTER : protection des LANs depuis internet (Bonus)
+#### ACL WAN — WAN-FILTER
 
-Objectif : personne depuis internet ne peut accéder directement aux réseaux internes. Seul le trafic VPN est autorisé depuis le WAN.
+Protège les LANs internes depuis internet. Seul le trafic VPN est autorisé depuis le WAN.
 
 ```
 ip access-list extended WAN-FILTER
- permit esp any any              ← trafic VPN chiffré (ESP) : autorisé
- permit udp any any eq 500       ← négociation IKE du VPN : autorisée
- deny ip any 192.168.10.0 0.0.0.255  ← accès direct au LAN Siège : bloqué
- deny ip any 192.168.20.0 0.0.0.255  ← accès direct au LAN Agence : bloqué
- permit ip any any               ← reste du trafic : autorisé
+ permit esp any any
+ permit udp any any eq 500
+ deny ip any 192.168.10.0 0.0.0.255
+ deny ip any 192.168.20.0 0.0.0.255
+ permit ip any any
 
 interface Serial0/1/0
- ip access-group WAN-FILTER in   ← appliquée en entrée depuis le WAN
+ ip access-group WAN-FILTER in
 ```
 
 ![Config ACL](15_config_acl.png)
-![ACL WAN Filter — toutes les règles avec compteurs](19_acl_wan_filter.png)
-
-Les compteurs de matches confirment que les règles sont bien actives et appliquées au trafic réel.
+![ACL WAN Filter](19_acl_wan_filter.png)
 
 ---
 
 ### Étape 6 — Tests de validation
 
-**Test 1 — PC0 (Siège) → Serveur Web DMZ : 0% de perte ✅**
-
-Le PC du Siège accède bien au serveur Web isolé en DMZ.
+**PC0 (Siège) → Serveur Web DMZ : 0% de perte ✅**
 
 ![Ping PC0 vers DMZ](16_ping_pc0_vers_dmz.png)
 
-**Test 2 — PC2 (Agence) → Serveur Web DMZ : 0% de perte ✅**
-
-Le PC de l'Agence accède aussi au serveur Web, en passant par le tunnel VPN.
+**PC2 (Agence) → Serveur Web DMZ : 0% de perte ✅**
 
 ![Ping PC2 vers DMZ](17_ping_pc2_vers_dmz.png)
 
-**Test 3 — PC0 → PC2 via tunnel VPN après mise en place des ACL WAN : 0% de perte ✅**
-
-Le tunnel VPN fonctionne toujours correctement après l'ajout de l'ACL WAN-FILTER. Les règles ESP et ISAKMP permettent au VPN de passer.
+**PC0 → PC2 via tunnel VPN après ACL WAN : 0% de perte ✅**
 
 ![Ping VPN après ACL WAN](18_ping_vpn_apres_acl_wan.png)
 
@@ -259,7 +235,7 @@ Le tunnel VPN fonctionne toujours correctement après l'ajout de l'ACL WAN-FILTE
 | Tunnel VPN IPsec AES-256 | ✅ ACTIVE |
 | PC Siège → Serveur Web DMZ | ✅ 0% de perte |
 | PC Agence → Serveur Web DMZ | ✅ 0% de perte |
-| Protection LAN depuis internet (WAN-FILTER) | ✅ Bloqué |
+| Protection LAN depuis internet | ✅ Bloqué |
 | VPN fonctionnel après ACL WAN | ✅ 0% de perte |
 
 ---
